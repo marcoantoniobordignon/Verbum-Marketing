@@ -16,16 +16,20 @@ services:
       - key: NODE_VERSION
         value: "20"
       # Chave da IA (Análise, Pesquisa, Avatar, Expansão, Tráfego).
+      # No painel do Render, cole o valor real (fica oculto).
       - key: ANTHROPIC_API_KEY
         sync: false
-      # Persistência durável: aponta para o disco montado abaixo.
-      - key: DATA_DIR
-        value: /var/data
-      - key: CACHE_DIR
-        value: /var/data/.cache
-    # Disco persistente (mantém os dados salvos entre deploys/reinícios).
-    # Requer plano pago. No plano free, remova este bloco (dados são efêmeros).
-    disk:
-      name: verbum-data
-      mountPath: /var/data
-      sizeGB: 1
+
+    # ------------------------------------------------------------------------
+    # PERSISTÊNCIA DURÁVEL (opcional, requer plano PAGO):
+    # descomente o bloco abaixo E as duas envs para manter os dados salvos
+    # entre deploys/reinícios. No plano FREE, deixe comentado (os dados salvos
+    # são efêmeros — resetam quando o serviço reinicia/hiberna).
+    #   - key: DATA_DIR
+    #     value: /var/data
+    #   - key: CACHE_DIR
+    #     value: /var/data/.cache
+    # disk:
+    #   name: verbum-data
+    #   mountPath: /var/data
+    #   sizeGB: 1
