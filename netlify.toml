@@ -1,0 +1,20 @@
+# Deploy do FRONTEND no Netlify.
+# O backend (API) roda separado (ex.: Render). Troque a URL abaixo pela do seu
+# backend para que /api seja encaminhado sem CORS.
+
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+# Encaminha as chamadas /api para o backend (edite a URL!).
+[[redirects]]
+  from = "/api/*"
+  to = "https://SEU-BACKEND.onrender.com/api/:splat"
+  status = 200
+  force = true
+
+# SPA fallback: todas as demais rotas caem no index.html.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

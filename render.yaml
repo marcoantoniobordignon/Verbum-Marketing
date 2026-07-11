@@ -1,0 +1,31 @@
+# Deploy do BACKEND (API) no Render — https://render.com
+# Opção 1: subir SÓ a API aqui e o frontend no Netlify/Vercel.
+# Opção 2 (serviço único): este mesmo serviço também serve o frontend, pois o
+#   servidor Express entrega dist/ quando ela existe. Para isso, use o
+#   buildCommand que também roda "npm run build".
+
+services:
+  - type: web
+    name: verbum-api
+    runtime: node
+    plan: free
+    # Serviço único: builda o frontend E roda o backend (que serve dist/).
+    buildCommand: npm install && npm run build
+    startCommand: node server/index.js
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      # Chave da IA (Análise, Pesquisa, Avatar, Expansão, Tráfego).
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      # Persistência durável: aponta para o disco montado abaixo.
+      - key: DATA_DIR
+        value: /var/data
+      - key: CACHE_DIR
+        value: /var/data/.cache
+    # Disco persistente (mantém os dados salvos entre deploys/reinícios).
+    # Requer plano pago. No plano free, remova este bloco (dados são efêmeros).
+    disk:
+      name: verbum-data
+      mountPath: /var/data
+      sizeGB: 1
