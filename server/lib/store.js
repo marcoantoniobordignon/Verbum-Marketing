@@ -223,6 +223,110 @@ function defaultWorkspace() {
         ],
       },
     ],
+    journey: [
+      {
+        id: 'j1', name: 'DESCOBRE', emoji: '👀', emotion: 0,
+        summary: 'Uma tela em branco. O usuário pode nunca ter ouvido falar da sua marca. Muito menos está buscando comprá-la. Mas tem problemas latentes que o Verbum pode resolver.',
+        mindset: '"Sinto que sei pouco sobre minha fé, mas nem sei que existe uma solução organizada para isso."',
+        questions: ['Por que minha fé parece rasa?', 'Isso é normal?', 'Dá para aprender de verdade?'],
+        touchpoints: ['Reels/TikTok no feed', 'Indicação de amigos', 'Busca sobre dúvidas de fé', 'Conteúdo do padre/paróquia'],
+        actions: ['Conteúdo de topo que nomeia a dor ("fé rasa")', 'Vídeos curtos didáticos', 'SEO para dúvidas comuns'],
+        goal: 'Gerar reconhecimento do problema e da marca', metric: 'Alcance / novos seguidores',
+      },
+      {
+        id: 'j2', name: 'AVALIA', emoji: '🔍', emotion: -1,
+        summary: 'O cliente busca ativamente uma solução. Pode escolher o Verbum, um concorrente, uma alternativa, ou simplesmente não fazer nada.',
+        mindset: '"Será que vale a pena? Tem tanto conteúdo grátis… esse app entrega mais?"',
+        questions: ['É confiável e fiel ao Magistério?', 'Vou ter tempo/disciplina?', 'Por que pagar se há conteúdo grátis?'],
+        touchpoints: ['Landing page', 'Comparativos "melhor app católico"', 'Depoimentos', 'Aula/isca gratuita'],
+        actions: ['Prova social e autoridade', 'Demonstrar o método (trilha)', 'Isca de valor (lead magnet)'],
+        goal: 'Ser a solução escolhida', metric: 'Taxa de conversão da LP / leads',
+      },
+      {
+        id: 'j3', name: 'COMPRA', emoji: '🛒', emotion: 1,
+        summary: 'O cliente já decidiu por uma solução. Busca comprar de forma barata, simples e sem complicações. Avalia também os formatos/planos.',
+        mindset: '"Quero começar agora, sem fricção. Qual plano faz sentido pra mim?"',
+        questions: ['Qual plano escolher?', 'É seguro pagar aqui?', 'Tem garantia?'],
+        touchpoints: ['Checkout', 'Página de vendas', 'Ofertas e bônus', 'Suporte pré-venda'],
+        actions: ['Checkout simples', 'Ancoragem de preço + bônus', 'Garantia clara', 'Urgência honesta'],
+        goal: 'Converter a venda com o menor atrito', metric: 'Conversão do checkout / ticket médio',
+      },
+      {
+        id: 'j4', name: 'ACESSA', emoji: '🔑', emotion: 1,
+        summary: 'O cliente já comprou e se prepara para usar pela primeira vez. Oportunidade de reforçar a promessa da marca e confirmar que ele decidiu bem.',
+        mindset: '"Ótimo, comprei! Espero que valha a pena. Por onde eu começo?"',
+        questions: ['Por onde começo?', 'Como aproveito ao máximo?', 'Fiz a escolha certa?'],
+        touchpoints: ['E-mail de boas-vindas', 'Onboarding no app', 'Primeira trilha', 'Comunidade'],
+        actions: ['Onboarding guiado (primeiro "aha")', 'Reforçar a promessa', 'Quick win na 1ª semana'],
+        goal: 'Ativação: primeiro valor percebido', metric: 'Taxa de ativação / 1ª lição concluída',
+      },
+      {
+        id: 'j5', name: 'USA', emoji: '📱', emotion: 1,
+        summary: 'O uso cotidiano é a experiência mais persistente na memória do cliente. Considere ciclos de renovação e hábitos recorrentes.',
+        mindset: '"Isso virou parte da minha rotina de fé — estou evoluindo."',
+        questions: ['Estou progredindo?', 'O que vem depois?', 'Como manter a constância?'],
+        touchpoints: ['Microlições diárias', 'Notificações/lembretes', 'Streaks e conquistas', 'Novos conteúdos'],
+        actions: ['Gamificação e constância', 'Trilha progressiva', 'Marcos de progresso', 'Conteúdo novo recorrente'],
+        goal: 'Retenção e formação de hábito', metric: 'Engajamento / churn mensal',
+      },
+      {
+        id: 'j6', name: 'SUPORTE', emoji: '🛟', emotion: -1,
+        summary: 'Quando o cliente enfrenta dificuldades, o suporte pode enfraquecer ou fortalecer a relação com a marca. Prevenir e preparar o cliente mitiga efeitos negativos.',
+        mindset: '"Travei / tive um problema — será que resolvem rápido?"',
+        questions: ['Como resolvo isso?', 'Alguém me responde?', 'Vou perder meu progresso?'],
+        touchpoints: ['Central de ajuda/FAQ', 'Suporte no app', 'E-mail', 'Comunidade'],
+        actions: ['FAQ e prevenção proativa', 'Resposta rápida e humana', 'Transformar problema em encantamento'],
+        goal: 'Resolver e reforçar a confiança', metric: 'Tempo de resposta / CSAT',
+      },
+      {
+        id: 'j7', name: 'FIDELIZA', emoji: '💛', emotion: 2,
+        summary: 'O cliente satisfeito renova, aprofunda o uso e recomenda. Aqui você transforma clientes em promotores da marca.',
+        mindset: '"O Verbum mudou minha relação com a fé — quero que meus amigos conheçam."',
+        questions: ['O que estudo agora?', 'Como indico?', 'Vale renovar/subir de plano?'],
+        touchpoints: ['Programa de indicação', 'Comunidade/cohorts', 'Upsell (planos/trilhas avançadas)', 'Depoimentos'],
+        actions: ['Programa de indicação', 'Upsell/renovação', 'Comunidade e pertencimento', 'Coletar depoimentos'],
+        goal: 'Transformar clientes em promotores', metric: 'NPS / indicações / LTV',
+      },
+    ],
+    productLadder: {
+      rungs: [
+        { id: 'r1', name: 'Aula grátis: "Por onde começar na fé"', tier: 'isca', price: 0, promise: 'Um primeiro passo claro para sair da fé rasa — sem custo.', role: 'Capturar o lead e gerar reciprocidade' },
+        { id: 'r2', name: 'Novena guiada / Mini-curso', tier: 'entrada', price: 27, promise: 'Uma experiência curta e transformadora que prova o método.', role: 'Primeira conversão (tripwire) e ativação' },
+        { id: 'r3', name: 'Verbum Formação — Trilha Completa', tier: 'core', price: 197, promise: 'Do "não sei explicar minha fé" a católico que conhece e transmite a fé.', role: 'Produto principal — o coração da oferta' },
+        { id: 'r4', name: 'Comunidade & Mentoria (cohorts)', tier: 'premium', price: 497, promise: 'Jornada guiada em grupo, encontros ao vivo e aprofundamento.', role: 'Maximizar LTV e retenção (back-end)' },
+        { id: 'r5', name: 'Verbum Kids', tier: 'complementar', price: 97, promise: 'Catequese gamificada para os filhos — a fé em família.', role: 'Expandir o uso para a família (cross-sell)' },
+        { id: 'r6', name: 'Devocional impresso', tier: 'complementar', price: 47, promise: 'Material físico de devoção com a marca Verbum.', role: 'Reforçar marca e presença física (cross-sell)' },
+      ],
+    },
+    lifecycle: {
+      products: [
+        { id: 'lc1', name: 'Verbum Formação — Trilha Completa', stage: 'crescimento', note: 'Produto principal ganhando tração — foco em ampliar participação e reforçar a marca.' },
+        { id: 'lc2', name: 'Novena guiada / Mini-curso', stage: 'maturidade', note: 'Oferta de entrada consolidada — otimizar conversão e usar como tripwire.' },
+        { id: 'lc3', name: 'Aula grátis (isca)', stage: 'maturidade', note: 'Canal de captação estável — testar novos ângulos para manter o volume de leads.' },
+        { id: 'lc4', name: 'Comunidade & Mentoria', stage: 'introducao', note: 'Recém-lançado — validar formato e gerar primeiros casos de sucesso.' },
+        { id: 'lc5', name: 'Verbum Kids', stage: 'introducao', note: 'Em introdução — investir em consciência e experimentação com famílias.' },
+      ],
+      notes: {
+        introducao: 'Criar consciência e gerar experimentação. Investir em divulgação; aceitar lucro baixo/negativo no começo.',
+        crescimento: 'Maximizar participação de mercado: melhorar o produto, ampliar distribuição e construir marca.',
+        maturidade: 'Defender participação e maximizar lucro: diferenciar, fidelizar, otimizar custos e buscar novos usos/segmentos.',
+        declinio: 'Decidir: colher (reduzir custos) ou reinventar/relançar. Descontinuar o que não faz mais sentido.',
+      },
+    },
+    marketAssumptions: {
+      catholicPct: 56.7, // Censo IBGE 2022 (~56,7% católicos)
+      internetPct: 84, // % com acesso à internet (PNAD Contínua TIC)
+      ageTargetPct: 55, // faixa etária-alvo (adultos ~18-54)
+      interestPct: 30, // % interessado em aprofundar a fé / aprender (premissa)
+      payingPct: 8, // % disposto a pagar por app/curso (premissa)
+      avgAnnualTicket: 197, // ticket médio anual em R$
+      relatedSegments: [
+        { id: 'seg1', name: 'Cristãos no Brasil (todas as denominações)', populationPct: 85, note: 'Católicos + evangélicos — mercado cristão amplo.' },
+        { id: 'seg2', name: 'Jovens 18–34', populationPct: 30, note: 'Público mais digital e engajado em conteúdo de fé.' },
+        { id: 'seg3', name: 'Famílias com filhos em catequese', populationPct: 12, note: 'Potencial para o Verbum Kids.' },
+        { id: 'seg4', name: 'Público de EAD / cursos online', populationPct: 20, note: 'Mercado de educação online que se sobrepõe ao nicho.' },
+      ],
+    },
     updatedAt: nowISO(),
   }
 }

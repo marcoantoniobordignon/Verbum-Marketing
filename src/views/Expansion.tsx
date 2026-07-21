@@ -4,11 +4,15 @@ import ExpansionBoard from './expansion/ExpansionBoard'
 import AnsoffMatrix from './expansion/AnsoffMatrix'
 import ExpansionRoadmap from './expansion/ExpansionRoadmap'
 import RevenueSimulator from './expansion/RevenueSimulator'
+import ProductLadder from './expansion/ProductLadder'
+import ProductLifecycle from './expansion/ProductLifecycle'
 
-type SubTab = 'kanban' | 'ansoff' | 'roadmap' | 'simulador'
+type SubTab = 'kanban' | 'esteira' | 'ciclo' | 'ansoff' | 'roadmap' | 'simulador'
 
 const SUBTABS: { id: SubTab; label: string; icon: string }[] = [
   { id: 'kanban', label: 'Kanban', icon: '🗂️' },
+  { id: 'esteira', label: 'Esteira & Ecossistema', icon: '🪜' },
+  { id: 'ciclo', label: 'Ciclo de Vida', icon: '🔄' },
   { id: 'ansoff', label: 'Matriz Ansoff', icon: '🧭' },
   { id: 'roadmap', label: 'Roadmap', icon: '🛣️' },
   { id: 'simulador', label: 'Simulador de Receita', icon: '🧮' },
@@ -38,6 +42,8 @@ export default function Expansion() {
         </div>
 
         {sub === 'kanban' && <ExpansionBoard />}
+        {sub === 'esteira' && <ProductLadder />}
+        {sub === 'ciclo' && <ProductLifecycle />}
         {sub === 'ansoff' && <AnsoffMatrix />}
         {sub === 'roadmap' && <ExpansionRoadmap />}
         {sub === 'simulador' && <RevenueSimulator />}

@@ -15,6 +15,7 @@ import type {
   TrafficAnalysis,
   ExpansionIdeas,
   SubscribersPayload,
+  MarketSizePayload,
 } from '../types'
 
 // Base do backend. Em dev/local fica vazia (usa o proxy /api do Vite).
@@ -62,4 +63,7 @@ export const api = {
 
   // Assinantes (demografia + ML)
   subscribers: () => get<SubscribersPayload>('/subscribers'),
+
+  // Tamanho de mercado (TAM/SAM/SOM, IBGE real)
+  marketSize: () => get<MarketSizePayload>('/market/size'),
 }

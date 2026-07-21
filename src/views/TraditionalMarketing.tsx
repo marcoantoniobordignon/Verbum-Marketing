@@ -5,12 +5,16 @@ import ProactiveStrategiesSection from './strategy/ProactiveStrategiesSection'
 import SwotBenchmarkSection from './strategy/SwotBenchmarkSection'
 import KpisSection from './strategy/KpisSection'
 import SubscribersSection from './strategy/SubscribersSection'
+import JourneySection from './strategy/JourneySection'
+import MarketSizeSection from './strategy/MarketSizeSection'
 
-type SubTab = 'avatar' | 'estrategias' | 'swot' | 'kpis' | 'assinantes'
+type SubTab = 'avatar' | 'estrategias' | 'jornada' | 'mercado' | 'swot' | 'kpis' | 'assinantes'
 
 const SUBTABS: { id: SubTab; label: string; icon: string }[] = [
   { id: 'avatar', label: 'Avatar & Oferta', icon: '🧍' },
   { id: 'estrategias', label: 'Estratégias Proativas', icon: '🎯' },
+  { id: 'jornada', label: 'Jornada do Cliente', icon: '🧭' },
+  { id: 'mercado', label: 'Tamanho de Mercado', icon: '🌐' },
   { id: 'swot', label: 'SWOT & Benchmark', icon: '🗺️' },
   { id: 'kpis', label: 'KPIs', icon: '📊' },
   { id: 'assinantes', label: 'Assinantes', icon: '👥' },
@@ -41,6 +45,8 @@ export default function TraditionalMarketing() {
 
         {sub === 'avatar' && <AvatarOfferSection />}
         {sub === 'estrategias' && <ProactiveStrategiesSection />}
+        {sub === 'jornada' && <JourneySection />}
+        {sub === 'mercado' && <MarketSizeSection />}
         {sub === 'swot' && <SwotBenchmarkSection />}
         {sub === 'kpis' && <KpisSection />}
         {sub === 'assinantes' && <SubscribersSection />}

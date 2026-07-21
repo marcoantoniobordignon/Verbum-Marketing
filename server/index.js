@@ -17,6 +17,7 @@ import { generateAvatar } from './ai/avatarGen.js'
 import { analyzeTraffic } from './ai/trafficAnalyst.js'
 import { suggestExpansion } from './ai/expansionAdvisor.js'
 import { getSubscribers } from './connectors/subscribers.js'
+import { getMarketSize } from './connectors/marketSize.js'
 
 dotenv.config()
 
@@ -26,9 +27,12 @@ app.use(express.json({ limit: '1mb' }))
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
-// Porta: em dev usamos API_PORT (evita colidir com o Vite na 5173); em
-// producao os hosts (Render/Railway/etc.) injetam PORT. Prioridade nessa ordem.
-const PORT = process.env.API_PORT || process.env.PORT || 8787
+// Porta:
+//  - Producao (Render/Railway/etc.): usa a PORT injetada pelo host.
+//  - Dev/local: usa API_PORT (padrao 8787) e IGNORA PORT — assim nao colide
+//    com a 5173 do Vite quando ambos sobem juntos sob o mesmo ambiente.
+const isProd = process.env.NODE_ENV === 'production'
+const PORT = process.env.API_PORT || (isProd ? process.env.PORT : undefined) || 8787
 
 // Log simples
 app.use((req, _res, next) => {
@@ -118,6 +122,15 @@ app.put('/api/workspace', (req, res) => {
 app.get('/api/subscribers', async (_req, res) => {
   try {
     res.json(await getSubscribers())
+  } catch (e) {
+    console.error(e)
+    res.status(500).json({ error: String(e?.message || e) })
+  }
+})
+
+app.get('/api/market/size', async (_req, res) => {
+  try {
+    res.json(await getMarketSize())
   } catch (e) {
     console.error(e)
     res.status(500).json({ error: String(e?.message || e) })

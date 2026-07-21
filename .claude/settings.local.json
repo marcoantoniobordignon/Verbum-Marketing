@@ -47,7 +47,14 @@
       "Bash(node_modules/.bin/tsc --noEmit -p tsconfig.json)",
       "Bash(API_PORT=8790 node server/index.js)",
       "Bash(curl -s http://localhost:8790/)",
-      "Bash(curl -s http://localhost:8790/api/health)"
+      "Bash(curl -s http://localhost:8790/api/health)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(rm -f server/data/workspace.json)",
+      "Bash(API_PORT=8793 node server/index.js)",
+      "Bash(curl -s http://localhost:8793/api/workspace)",
+      "Bash(node -e \"let d='';process.stdin.on\\('data',c=>d+=c\\).on\\('end',\\(\\)=>{const j=JSON.parse\\(d\\);const r=j.productLadder.rungs;console.log\\('degraus:',r.length\\);console.log\\(r.map\\(x=>x.tier+':'+x.name.slice\\(0,22\\)+' \\(R\\\\$'+x.price+'\\)'\\).join\\('\\\\n'\\)\\)}\\)\")"
     ]
   }
 }

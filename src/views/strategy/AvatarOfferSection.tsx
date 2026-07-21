@@ -48,10 +48,10 @@ function isDirty<T>(draft: T, saved: T | undefined): boolean {
   return JSON.stringify(draft) !== JSON.stringify(saved)
 }
 
-// Avatar em branco (modelo) para o "+ Adicionar 2º avatar".
+// Avatar em branco (modelo) para o "+ Adicionar persona".
 function blankAvatar(): Avatar {
   return {
-    name: 'Avatar 2',
+    name: 'Nova persona',
     photoEmoji: '🙂',
     age: 30,
     gender: '',
@@ -253,14 +253,9 @@ function AvatarSwitcher({
 }) {
   const [showHint, setShowHint] = useState(false)
   const [hint, setHint] = useState('')
-  const hasTwo = avatars.length >= 2
 
-  // Texto do botao de IA deixa claro o destino do avatar gerado.
-  const genLabel = generating
-    ? 'Gerando avatar…'
-    : hasTwo
-      ? 'Gerar (substituir avatar ativo) ✨'
-      : 'Gerar 2º avatar por IA ✨'
+  // A geracao por IA sempre cria uma NOVA persona.
+  const genLabel = generating ? 'Gerando persona…' : 'Gerar persona por IA ✨'
 
   const submitGen = () => {
     onGenerate(hint.trim())
@@ -293,7 +288,7 @@ function AvatarSwitcher({
                   {av.name || 'Sem nome'}
                 </span>
               </span>
-              {/* Remover o 2º avatar (nunca permite remover se so houver 1) */}
+              {/* Remover esta persona (some quando ha so 1) */}
               {avatars.length > 1 && (
                 <span
                   role="button"
@@ -318,16 +313,14 @@ function AvatarSwitcher({
           )
         })}
 
-        {/* Adicionar 2º avatar em branco (so quando ha 1) */}
-        {!hasTwo && (
-          <button
-            onClick={onAdd}
-            disabled={generating}
-            className="btn-ghost rounded-xl px-3 py-2"
-          >
-            + Adicionar 2º avatar
-          </button>
-        )}
+        {/* Adicionar uma nova persona em branco (sem limite) */}
+        <button
+          onClick={onAdd}
+          disabled={generating}
+          className="btn-ghost rounded-xl px-3 py-2"
+        >
+          + Adicionar persona
+        </button>
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <button
@@ -409,10 +402,9 @@ function AvatarBlock({
   const set = <K extends keyof Avatar>(k: K, v: Avatar[K]) =>
     setDraft((list) => list.map((a, i) => (i === activeIdx ? { ...a, [k]: v } : a)))
 
-  // Adiciona um 2º avatar em branco e foca nele.
+  // Adiciona uma persona em branco e foca nela (sem limite de quantidade).
   const addAvatar = () => {
     setDraft((list) => {
-      if (list.length >= 2) return list
       const next = [...list, blankAvatar()]
       setActiveIdx(next.length - 1)
       return next
@@ -429,18 +421,13 @@ function AvatarBlock({
     })
   }
 
-  // Gera avatar por IA. Se houver 1, adiciona como 2º e seleciona;
-  // se ja houver 2, substitui o ativo.
+  // Gera uma NOVA persona por IA e a adiciona à lista (selecionando-a).
   const generate = async (hint: string) => {
     setGenerating(true)
     setGenError(null)
     try {
       const generated = await api.generateAvatar(hint ? { hint } : {})
       setDraft((list) => {
-        if (list.length >= 2) {
-          setActiveIdx((cur) => cur) // mantem o ativo
-          return list.map((a, i) => (i === activeIdx ? generated : a))
-        }
         const next = [...list, generated]
         setActiveIdx(next.length - 1)
         return next
@@ -459,7 +446,7 @@ function AvatarBlock({
       <SectionHeader
         icon={<span>🧍</span>}
         title="O Avatar"
-        subtitle="Um manequim do seu cliente ideal — cada parte do corpo revela uma dimensão. Trabalhe com até dois avatares."
+        subtitle="Um manequim do seu cliente ideal — cada parte do corpo revela uma dimensão. Crie quantas personas precisar (em branco ou geradas por IA)."
       />
 
       {/* Seletor de avatares + acoes de IA */}

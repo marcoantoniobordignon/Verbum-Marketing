@@ -253,6 +253,10 @@ export interface Workspace {
   kpis: KpiState
   expansion: ExpansionBoard // kanban de projetos futuros
   flows: Flow[] // fluxos visuais (funis, lancamentos, remarketing)
+  journey: JourneyStage[] // jornada do cliente (descoberta -> fidelizacao)
+  productLadder: ProductLadder // esteira + ecossistema de produtos
+  lifecycle: Lifecycle // ciclo de vida do produto (PLC)
+  marketAssumptions: MarketAssumptions // premissas do TAM/SAM/SOM
   updatedAt: string
 }
 
@@ -264,6 +268,120 @@ export type WorkspaceSection =
   | 'kpis'
   | 'expansion'
   | 'flows'
+  | 'journey'
+  | 'productLadder'
+  | 'lifecycle'
+  | 'marketAssumptions'
+
+// ----- Tamanho de mercado (TAM / SAM / SOM) ---------------------------------
+
+// Premissas editaveis do funil de mercado (o usuario ajusta e recalcula).
+export interface RelatedSegment {
+  id: string
+  name: string
+  populationPct: number // % da populacao brasileira que representa
+  note: string
+}
+
+export interface MarketAssumptions {
+  catholicPct: number // % de católicos no Brasil (censo)
+  internetPct: number // % com acesso à internet/smartphone
+  ageTargetPct: number // % na faixa etária-alvo
+  interestPct: number // % interessado em aprofundar a fé/aprender
+  payingPct: number // % disposto a pagar por app/curso
+  avgAnnualTicket: number // ticket médio anual (R$)
+  relatedSegments: RelatedSegment[]
+}
+
+// Dados REAIS de populacao (IBGE) que ancoram o calculo.
+export interface RegionPop {
+  region: string
+  population: number
+  pct: number
+}
+export interface StatePop {
+  uf: string
+  name: string
+  population: number
+}
+export interface MarketReference {
+  label: string
+  value: string
+  source: string
+  url?: string
+}
+
+export interface MarketSizePayload {
+  updatedAt: string
+  source: 'IBGE' | 'seed'
+  live: boolean // true = populacao real do IBGE
+  note: string
+  populationYear: string
+  brazilPopulation: number // real (soma das UFs do IBGE)
+  byRegion: RegionPop[]
+  byState: StatePop[]
+  references: MarketReference[]
+}
+
+// ----- Ciclo de vida do produto (PLC) ---------------------------------------
+
+export type PLCStage = 'introducao' | 'crescimento' | 'maturidade' | 'declinio'
+
+export interface LifecycleProduct {
+  id: string
+  name: string
+  stage: PLCStage
+  note: string // observacao/estrategia para esse produto
+}
+
+export interface Lifecycle {
+  products: LifecycleProduct[]
+  // anotacoes de estrategia do usuario por estagio
+  notes: {
+    introducao: string
+    crescimento: string
+    maturidade: string
+    declinio: string
+  }
+}
+
+// ----- Esteira e ecossistema de produtos ------------------------------------
+
+// Degrau da esteira. 'complementar' fica fora da escada de valor principal
+// (produto que reforça o núcleo, não sobe o ticket).
+export type LadderTier = 'isca' | 'entrada' | 'core' | 'premium' | 'complementar'
+
+export interface LadderRung {
+  id: string
+  name: string
+  tier: LadderTier
+  price: number // 0 = grátis (isca)
+  promise: string // o que entrega ao cliente
+  role: string // papel na esteira/ecossistema (ex.: capturar lead, maximizar LTV)
+}
+
+export interface ProductLadder {
+  rungs: LadderRung[]
+}
+
+// ----- Jornada do cliente ---------------------------------------------------
+
+// Emocao do cliente na fase, -2 (muito negativa) a +2 (muito positiva).
+export type JourneyEmotion = -2 | -1 | 0 | 1 | 2
+
+export interface JourneyStage {
+  id: string
+  name: string // ex.: DESCOBRE, AVALIA, COMPRA...
+  emoji: string
+  summary: string // o que acontece nesta fase (visao geral)
+  mindset: string // o que o cliente pensa/sente
+  questions: string[] // perguntas/objecoes do cliente nesta fase
+  touchpoints: string[] // pontos de contato / canais
+  actions: string[] // nossas acoes / conteudo para esta fase
+  goal: string // objetivo da fase
+  metric: string // KPI/indicador da fase
+  emotion: JourneyEmotion // ponto da curva de emocao
+}
 
 // ----- Pesquisa de mercado (IA + sinais reais) ------------------------------
 
