@@ -5,14 +5,34 @@
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
+import { Redis } from '@upstash/redis'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 // DATA_DIR pode apontar para um disco persistente no host (ex.: Render Disk).
 const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data')
 const FILE = path.join(DATA_DIR, 'workspace.json')
+const REDIS_KEY = 'verbum:workspace'
+
+// Persistencia durável via Upstash Redis quando configurado (funciona no plano
+// free de qualquer host). Sem as variaveis, cai para arquivo no disco.
+const redis =
+  process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
+    ? new Redis({
+        url: process.env.UPSTASH_REDIS_REST_URL,
+        token: process.env.UPSTASH_REDIS_REST_TOKEN,
+      })
+    : null
+
+// Copia em memoria = fonte de verdade em runtime (mantém a API síncrona).
+let current = null
 
 function nowISO() {
   return new Date().toISOString()
+}
+
+function mergeDefaults(raw) {
+  // merge raso sobre defaults para tolerar campos novos em versoes futuras
+  return { ...defaultWorkspace(), ...(raw || {}) }
 }
 
 // Defaults ja preenchidos com a realidade do Verbum (o usuario edita por cima).
@@ -335,32 +355,70 @@ function ensureDir() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true })
 }
 
-export function getWorkspace() {
+// --- disco (fallback / uso local) ------------------------------------------
+function readDisk() {
   try {
-    if (fs.existsSync(FILE)) {
-      const raw = JSON.parse(fs.readFileSync(FILE, 'utf8'))
-      // merge raso sobre defaults para tolerar campos novos em versoes futuras
-      const base = defaultWorkspace()
-      return { ...base, ...raw }
-    }
+    if (fs.existsSync(FILE)) return mergeDefaults(JSON.parse(fs.readFileSync(FILE, 'utf8')))
   } catch (e) {
-    console.warn('[store] workspace.json ilegivel, usando defaults:', e.message)
+    console.warn('[store] workspace.json ilegivel:', e.message)
   }
-  const seed = defaultWorkspace()
-  saveWorkspace(seed)
-  return seed
+  return null
+}
+
+function writeDisk(ws) {
+  try {
+    ensureDir()
+    fs.writeFileSync(FILE, JSON.stringify(ws, null, 2))
+  } catch (e) {
+    console.warn('[store] falha ao escrever no disco:', e.message)
+  }
+}
+
+// Persiste onde estiver configurado (Redis tem prioridade; senao, disco).
+function persist(ws) {
+  if (redis) {
+    redis.set(REDIS_KEY, ws).catch((e) => console.warn('[store] falha ao salvar no Redis:', e.message))
+  } else {
+    writeDisk(ws)
+  }
+}
+
+// Carrega os dados para a memoria no boot. Chame antes de app.listen().
+export async function initStore() {
+  if (redis) {
+    try {
+      const raw = await redis.get(REDIS_KEY) // Upstash ja devolve objeto
+      if (raw) {
+        current = mergeDefaults(raw)
+        console.log('  Dados: Upstash Redis (persistente) ✓')
+        return
+      }
+      current = defaultWorkspace()
+      await redis.set(REDIS_KEY, current)
+      console.log('  Dados: Upstash Redis inicializado ✓')
+      return
+    } catch (e) {
+      console.warn('[store] Redis indisponivel no boot — usando disco:', e.message)
+    }
+  }
+  current = readDisk() || defaultWorkspace()
+  if (!fs.existsSync(FILE)) writeDisk(current)
+  console.log(`  Dados: ${redis ? 'disco (fallback)' : 'arquivo local'}`)
+}
+
+export function getWorkspace() {
+  if (!current) current = readDisk() || defaultWorkspace()
+  return current
 }
 
 export function saveWorkspace(ws) {
-  ensureDir()
-  const toSave = { ...ws, updatedAt: nowISO() }
-  fs.writeFileSync(FILE, JSON.stringify(toSave, null, 2))
-  return toSave
+  current = { ...ws, updatedAt: nowISO() }
+  persist(current)
+  return current
 }
 
 // Atualiza uma secao especifica e persiste.
 export function updateSection(section, value) {
-  const ws = getWorkspace()
-  ws[section] = value
+  const ws = { ...getWorkspace(), [section]: value }
   return saveWorkspace(ws)
 }

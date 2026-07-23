@@ -21,6 +21,13 @@ services:
       # No painel do Render, cole o valor real (fica oculto).
       - key: ANTHROPIC_API_KEY
         sync: false
+      # Persistência durável e gratuita (Upstash Redis). Cole os dois valores
+      # no painel do Render (Environment) — os dados salvos passam a persistir
+      # mesmo no plano free. Crie o banco grátis em https://upstash.com
+      - key: UPSTASH_REDIS_REST_URL
+        sync: false
+      - key: UPSTASH_REDIS_REST_TOKEN
+        sync: false
 
     # ------------------------------------------------------------------------
     # PERSISTÊNCIA DURÁVEL (opcional, requer plano PAGO):

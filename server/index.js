@@ -9,7 +9,7 @@ import { getAnalytics } from './connectors/analytics.js'
 import { getTrends } from './connectors/trends.js'
 import { getBenchmark } from './connectors/benchmark.js'
 import { runAnalysis } from './ai/analyst.js'
-import { getWorkspace, saveWorkspace, updateSection } from './lib/store.js'
+import { getWorkspace, saveWorkspace, updateSection, initStore } from './lib/store.js'
 import { getMarketSignals } from './connectors/marketSignals.js'
 import { runResearch } from './ai/researcher.js'
 import { getPaidTraffic } from './connectors/paidTraffic.js'
@@ -208,6 +208,9 @@ if (fs.existsSync(distDir)) {
   })
   console.log('  Frontend: servindo dist/ (deploy em servico unico) ✓')
 }
+
+// Carrega os dados persistidos (Redis/disco) antes de aceitar requisicoes.
+await initStore()
 
 app.listen(PORT, () => {
   console.log(`\n  Verbum Marketing API  ->  http://localhost:${PORT}`)
