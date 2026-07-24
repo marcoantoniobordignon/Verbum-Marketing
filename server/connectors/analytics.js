@@ -354,6 +354,153 @@ async function fetchInstagramReal() {
 }
 
 // ===========================================================================
+// INTEGRACAO REAL — INSTAGRAM via sistema Verbum-Insta (dados JA coletados)
+//
+// Puxa do /api/dashboard do painel de metricas (que coleta diariamente do IG e
+// guarda no Supabase). Fonte PREFERIDA do Instagram: reusa o pipeline real que
+// ja funciona, sem precisar de token Meta aqui. Configuravel via VERBUM_INSTA_URL.
+// ===========================================================================
+
+const VERBUM_INSTA_URL = process.env.VERBUM_INSTA_URL || 'https://verbum-insta-07182255.netlify.app'
+const CUIABA_OFFSET_MS = 4 * 3600 * 1000 // America/Cuiaba = UTC-4 (horarios locais)
+
+function mapInstaFmt(m) {
+  if (m.media_product_type === 'REELS') return 'reel'
+  if (m.media_product_type === 'STORY') return 'story'
+  return IG_FORMAT[m.media_type] || 'image'
+}
+
+// Melhores horarios a partir dos posts reais (dia-da-semana + hora local Cuiaba,
+// pontuando pelo total de interacoes, normalizado 0..100).
+function deriveBestTimesInsta(media) {
+  const dias = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+  const buckets = new Map()
+  for (const m of media) {
+    if (!m.posted_at) continue
+    const local = new Date(new Date(m.posted_at).getTime() - CUIABA_OFFSET_MS)
+    const day = local.getUTCDay()
+    const hour = local.getUTCHours()
+    const eng = m.metrics?.total_interactions || 0
+    const b = buckets.get(`${day}-${hour}`) || { day, hour, sum: 0, n: 0 }
+    b.sum += eng
+    b.n += 1
+    buckets.set(`${day}-${hour}`, b)
+  }
+  const arr = [...buckets.values()].map((b) => ({ day: dias[b.day], hour: b.hour, avg: b.sum / b.n }))
+  const max = Math.max(1, ...arr.map((a) => a.avg))
+  return arr
+    .map((a) => ({ day: a.day, hour: a.hour, score: Math.round((a.avg / max) * 100) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 4)
+}
+
+async function fetchInstagramFromInsta() {
+  const base = VERBUM_INSTA_URL.replace(/\/$/, '')
+  let data
+  try {
+    data = await fetchJSON(`${base}/api/dashboard?days=30`, { timeout: 8000 })
+  } catch (e) {
+    console.warn('[live] verbum-insta indisponivel:', e.message)
+    return null
+  }
+  const acct = data?.account
+  const daily = data?.accountDaily || []
+  const media = data?.media || []
+  if (!acct || (!daily.length && !media.length)) return null
+
+  const followers = acct.followers_count || 0
+  const out = {
+    network: 'instagram',
+    handle: acct.username ? `@${acct.username}` : '@verbum',
+    displayName: acct.name || 'Verbum',
+    followers,
+    profilePicture: acct.profile_picture_url || undefined,
+    source: 'verbum-insta',
+  }
+
+  // Series diarias (30d): alcance, impressoes (views) e engajamento (inter/alcance)
+  if (daily.length) {
+    out.reachSeries = daily.map((d) => ({ date: d.date, value: d.reach || 0 }))
+    out.reach30d = daily.reduce((a, d) => a + (d.reach || 0), 0)
+    out.impressions30d = daily.reduce((a, d) => a + (d.views || 0), 0)
+    out.engagementSeries = daily.map((d) => ({
+      date: d.date,
+      value: d.reach ? Number(((d.total_interactions || 0) / d.reach).toFixed(4)) : 0,
+    }))
+
+    // Seguidores: reconstroi serie cumulativa a partir dos deltas diarios,
+    // ancorando no total atual (followers_count).
+    let running = followers
+    const series = new Array(daily.length)
+    for (let i = daily.length - 1; i >= 0; i--) {
+      series[i] = { date: daily[i].date, value: running }
+      running -= daily[i].follower_count_delta || 0
+    }
+    out.followersSeries = series
+    out.followersDelta30d = daily.reduce((a, d) => a + (d.follower_count_delta || 0), 0)
+    const start = followers - out.followersDelta30d
+    out.followersGrowthPct30d = start > 0 ? Number(((out.followersDelta30d / start) * 100).toFixed(1)) : 0
+
+    const totInter = daily.reduce((a, d) => a + (d.total_interactions || 0), 0)
+    out.engagementRate = out.reach30d ? Number((totInter / out.reach30d).toFixed(4)) : 0
+  }
+
+  // Posts reais + metricas por post
+  const thumbs = { reel: '🎬', video: '🎥', carousel: '🖼️', image: '📸', story: '📱' }
+  const posts = []
+  let likes = 0, comments = 0, shares = 0, n = 0
+  for (const m of media) {
+    const mm = m.metrics || {}
+    const fmt = mapInstaFmt(m)
+    const inter = mm.total_interactions || (mm.likes || 0) + (mm.comments || 0) + (mm.shares || 0) + (mm.saves || 0)
+    const denom = mm.views || mm.reach || 0
+    const er = denom ? inter / denom : 0
+    if (m.metrics) {
+      likes += mm.likes || 0
+      comments += mm.comments || 0
+      shares += mm.shares || 0
+      n += 1
+    }
+    posts.push({
+      id: m.id,
+      network: 'instagram',
+      thumbnailEmoji: thumbs[fmt] || '📸',
+      thumbnailUrl: m.thumbnail_url || m.media_url || undefined,
+      permalink: m.permalink || undefined,
+      caption: (m.caption || '').replace(/\s+/g, ' ').trim().slice(0, 140),
+      format: fmt,
+      postedAt: m.posted_at,
+      likes: mm.likes || 0,
+      comments: mm.comments || 0,
+      shares: mm.shares || 0,
+      saves: mm.saves || 0,
+      views: mm.views || mm.reach || 0,
+      engagementRate: Number(er.toFixed(4)),
+    })
+  }
+  if (n) {
+    out.avgLikes = Math.round(likes / n)
+    out.avgComments = Math.round(comments / n)
+    out.avgShares = Math.round(shares / n)
+  }
+  out.postsCount30d = media.filter(
+    (m) => m.posted_at && (Date.now() - new Date(m.posted_at)) / 86400000 <= 30,
+  ).length
+  if (posts.length) out._topPosts = posts.sort((a, b) => b.engagementRate - a.engagementRate)
+
+  const bt = deriveBestTimesInsta(media)
+  if (bt.length) out.bestTimes = bt
+
+  return out
+}
+
+// Fonte de Instagram: prioriza os dados ja coletados pelo Verbum-Insta; se
+// indisponivel, tenta a Meta Graph API direto (quando houver token).
+async function fetchInstagram() {
+  return (await fetchInstagramFromInsta()) || (await fetchInstagramReal())
+}
+
+// ===========================================================================
 // INTEGRACAO REAL — TIKTOK (Display API v2)
 // Observacao: a Display API expoe perfil e videos, mas NAO series historicas
 // de seguidores/alcance — esses campos mantem a semente (documentado).
@@ -423,7 +570,7 @@ function mergeAccount(seed, real) {
 }
 
 export async function getAnalytics() {
-  const igLive = await withCache(readCache, writeCache, readCacheStale, 'ig-analytics', ANALYTICS_TTL_MS, fetchInstagramReal)
+  const igLive = await withCache(readCache, writeCache, readCacheStale, 'ig-analytics', ANALYTICS_TTL_MS, fetchInstagram)
   const ttLive = await withCache(readCache, writeCache, readCacheStale, 'tt-analytics', ANALYTICS_TTL_MS, fetchTiktokReal)
   const live = Boolean(igLive || ttLive)
 

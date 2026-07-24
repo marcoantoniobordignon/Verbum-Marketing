@@ -534,7 +534,33 @@ function TopPostCard({ post, best }: { post: TopPost; best: boolean }) {
       }`}
     >
       <div className="mb-3 flex items-start justify-between gap-2">
-        <div className="text-4xl leading-none">{post.thumbnailEmoji}</div>
+        {post.thumbnailUrl ? (
+          <a
+            href={post.permalink || post.thumbnailUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="shrink-0"
+          >
+            <img
+              src={post.thumbnailUrl}
+              alt=""
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              className="h-16 w-16 rounded-lg object-cover ring-1 ring-line"
+              onError={(e) => {
+                const el = e.currentTarget
+                el.replaceWith(
+                  Object.assign(document.createElement('div'), {
+                    className: 'text-4xl leading-none',
+                    textContent: post.thumbnailEmoji,
+                  }),
+                )
+              }}
+            />
+          </a>
+        ) : (
+          <div className="text-4xl leading-none">{post.thumbnailEmoji}</div>
+        )}
         <div className="flex flex-col items-end gap-1">
           <NetworkBadge network={post.network} />
           {best && <Pill tone="gold">★ Destaque</Pill>}

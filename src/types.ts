@@ -41,6 +41,8 @@ export interface TopPost {
   id: string
   network: Network
   thumbnailEmoji: string // placeholder visual enquanto sem CDN
+  thumbnailUrl?: string // capa real (quando vem do CDN, ex.: Verbum-Insta)
+  permalink?: string // link para o post original
   caption: string
   format: 'reel' | 'carousel' | 'image' | 'video' | 'story'
   postedAt: string // ISO
