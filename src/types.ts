@@ -34,6 +34,7 @@ export interface AccountAnalytics {
     ageBrackets: { bracket: string; pct: number }[]
     topCities: { city: string; pct: number }[]
   }
+  audienceReal?: boolean // true quando a demografia vem do IG (não é seed)
   bestTimes: { day: string; hour: number; score: number }[] // 0..100
   // --- campos extras quando a fonte e o Verbum-Insta (dados reais do IG) ---
   source?: string // 'verbum-insta' quando veio do sistema de metricas

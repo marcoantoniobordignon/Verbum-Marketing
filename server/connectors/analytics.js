@@ -394,6 +394,40 @@ function deriveBestTimesInsta(media) {
     .slice(0, 4)
 }
 
+// Mapeia a demografia crua do Verbum-Insta para o formato de audiencia do painel.
+const GENDER_LABEL = { F: 'Feminino', M: 'Masculino', U: 'Outro' }
+const AGE_ORDER = ['13-17', '18-24', '25-34', '35-44', '45-54', '55-64', '65+']
+
+function pctOf(rows) {
+  const total = rows.reduce((a, r) => a + (r.value || 0), 0) || 1
+  return rows.map((r) => ({ ...r, pct: Math.round(((r.value || 0) / total) * 100) }))
+}
+
+// "Cuiabá, Mato Grosso" -> "Cuiabá"; "São Paulo, São Paulo (state)" -> "São Paulo"
+function cleanCity(key) {
+  return String(key || '').split(',')[0].trim()
+}
+
+function mapInstaDemographics(demo) {
+  if (!demo) return null
+  const out = {}
+  if (demo.gender?.length) {
+    out.genderSplit = pctOf(demo.gender).map((r) => ({ label: GENDER_LABEL[r.key] || r.key, pct: r.pct }))
+  }
+  if (demo.age?.length) {
+    out.ageBrackets = pctOf(demo.age)
+      .map((r) => ({ bracket: r.key, pct: r.pct }))
+      .sort((a, b) => AGE_ORDER.indexOf(a.bracket) - AGE_ORDER.indexOf(b.bracket))
+  }
+  if (demo.city?.length) {
+    out.topCities = pctOf(demo.city)
+      .sort((a, b) => (b.value || 0) - (a.value || 0))
+      .slice(0, 5)
+      .map((r) => ({ city: cleanCity(r.key), pct: r.pct }))
+  }
+  return Object.keys(out).length ? out : null
+}
+
 async function fetchInstagramFromInsta() {
   const base = VERBUM_INSTA_URL.replace(/\/$/, '')
   let data
@@ -505,6 +539,14 @@ async function fetchInstagramFromInsta() {
 
   const bt = deriveBestTimesInsta(media)
   if (bt.length) out.bestTimes = bt
+
+  // Demografia real (quando o Verbum-Insta ja coletou). Mescla sobre a semente
+  // para nao deixar nenhum bloco vazio, e marca a audiencia como real.
+  const demoAudience = mapInstaDemographics(data?.demographics)
+  if (demoAudience) {
+    out.audience = { ...seedInstagram().audience, ...demoAudience }
+    out.audienceReal = true
+  }
 
   return out
 }

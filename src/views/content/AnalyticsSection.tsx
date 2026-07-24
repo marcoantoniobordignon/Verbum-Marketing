@@ -958,9 +958,13 @@ export default function AnalyticsSection() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-baseline gap-2">
             <h3 className="section-title text-xl">Audiencia</h3>
-            <span className="text-xs text-muted">
-              (demografia ilustrativa — ainda nao coletada pelo Verbum-Insta)
-            </span>
+            {focusAccount.audienceReal ? (
+              <span className="text-xs text-goldsoft">● demografia real dos seguidores</span>
+            ) : (
+              <span className="text-xs text-muted">
+                (demografia ilustrativa — ainda nao coletada pelo Verbum-Insta)
+              </span>
+            )}
           </div>
           <AudienceBlock account={focusAccount} />
         </div>
