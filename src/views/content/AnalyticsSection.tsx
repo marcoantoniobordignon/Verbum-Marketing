@@ -553,15 +553,26 @@ function TopPostCard({ post, best }: { post: TopPost; best: boolean }) {
 // Ranking de reels (lista/tabela ordenavel pelo que "deu mais certo")
 // ---------------------------------------------------------------------------
 
-type ReelSortKey = 'views' | 'likes' | 'saves' | 'shares' | 'comments' | 'engagementRate'
+// Reel enriquecido com a taxa de salvamento (salvos/views) para ranquear.
+type RankedReel = TopPost & { saveRate: number }
+type ReelSortKey = 'views' | 'likes' | 'saves' | 'saveRate' | 'shares' | 'comments' | 'engagementRate'
 
 const REEL_COLS: { key: ReelSortKey; label: string; kind: 'int' | 'pct' }[] = [
   { key: 'views', label: 'Views', kind: 'int' },
   { key: 'likes', label: 'Curtidas', kind: 'int' },
   { key: 'saves', label: 'Salvos', kind: 'int' },
+  { key: 'saveRate', label: 'Tx. salv.', kind: 'pct' },
   { key: 'shares', label: 'Compart.', kind: 'int' },
   { key: 'comments', label: 'Coment.', kind: 'int' },
   { key: 'engagementRate', label: 'Eng.', kind: 'pct' },
+]
+
+// Janelas de periodo (0 = todos os reels).
+const REEL_PERIODS: { key: number; label: string }[] = [
+  { key: 0, label: 'Tudo' },
+  { key: 7, label: '7d' },
+  { key: 30, label: '30d' },
+  { key: 90, label: '90d' },
 ]
 
 function rankMedal(i: number): string {
@@ -570,26 +581,55 @@ function rankMedal(i: number): string {
 
 function ReelsRanking({ posts }: { posts: TopPost[] }) {
   const [sortKey, setSortKey] = useState<ReelSortKey>('views')
-  const reels = useMemo(() => {
+  const [days, setDays] = useState<number>(0)
+  const reels = useMemo<RankedReel[]>(() => {
     const only = posts.filter((p) => p.format === 'reel')
     const pool = only.length ? only : posts
-    return [...pool].sort((a, b) => (b[sortKey] as number) - (a[sortKey] as number))
-  }, [posts, sortKey])
-  if (!reels.length) return null
+    const now = Date.now()
+    const windowed = days
+      ? pool.filter(
+          (p) => p.postedAt && (now - new Date(p.postedAt).getTime()) / 86400000 <= days,
+        )
+      : pool
+    return windowed
+      .map((p) => ({ ...p, saveRate: p.views ? p.saves / p.views : 0 }))
+      .sort((a, b) => (b[sortKey] as number) - (a[sortKey] as number))
+  }, [posts, sortKey, days])
 
   return (
     <Card className="card-pad">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-serif text-lg text-cream">Ranking de reels</h3>
-        <span className="text-xs text-muted">
-          {reels.length} reels · ordenar por{' '}
-          <span className="text-goldsoft">
-            {REEL_COLS.find((c) => c.key === sortKey)?.label}
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-muted">
+            {reels.length} reels · ordenar por{' '}
+            <span className="text-goldsoft">
+              {REEL_COLS.find((c) => c.key === sortKey)?.label}
+            </span>
           </span>
-        </span>
+          {/* Filtro de periodo */}
+          <div className="inline-flex gap-1 rounded-full border border-line bg-panel p-1">
+            {REEL_PERIODS.map((pr) => (
+              <button
+                key={pr.key}
+                onClick={() => setDays(pr.key)}
+                className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
+                  days === pr.key ? 'bg-gold/20 text-goldsoft' : 'text-muted hover:text-cream'
+                }`}
+              >
+                {pr.label}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
+      {reels.length === 0 ? (
+        <p className="py-6 text-center text-sm text-muted">
+          Nenhum reel neste período.
+        </p>
+      ) : (
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] border-collapse text-sm">
+        <table className="w-full min-w-[720px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-muted">
               <th className="w-10 py-2 pr-2 text-center font-medium">#</th>
@@ -663,6 +703,7 @@ function ReelsRanking({ posts }: { posts: TopPost[] }) {
           </tbody>
         </table>
       </div>
+      )}
     </Card>
   )
 }
