@@ -3,7 +3,7 @@
 // Mostra KPIs, series temporais, audiencia, melhores horarios e top posts
 // para Instagram e TikTok, com seletor de rede local.
 // ===========================================================================
-import React, { useMemo, useState } from 'react'
+import React, { useMemo } from 'react'
 import {
   ResponsiveContainer,
   AreaChart,
@@ -79,8 +79,6 @@ const tooltipStyle: React.CSSProperties = {
   padding: '8px 12px',
 }
 
-type NetFilter = 'all' | Network
-
 // ---------------------------------------------------------------------------
 // Tooltips customizados
 // ---------------------------------------------------------------------------
@@ -146,41 +144,6 @@ function mergeSeries(
     }
   }
   return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date))
-}
-
-// ---------------------------------------------------------------------------
-// Seletor de rede
-// ---------------------------------------------------------------------------
-
-function NetworkSelector({
-  value,
-  onChange,
-}: {
-  value: NetFilter
-  onChange: (v: NetFilter) => void
-}) {
-  const opts: { key: NetFilter; label: string }[] = [
-    { key: 'all', label: 'Todas' },
-    { key: 'instagram', label: 'Instagram' },
-    { key: 'tiktok', label: 'TikTok' },
-  ]
-  return (
-    <div className="inline-flex gap-1 rounded-full border border-line bg-panel p-1">
-      {opts.map((o) => (
-        <button
-          key={o.key}
-          onClick={() => onChange(o.key)}
-          className={`rounded-full px-3 py-1 text-xs font-medium transition ${
-            value === o.key
-              ? 'bg-gold/20 text-goldsoft'
-              : 'text-muted hover:text-cream'
-          }`}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  )
 }
 
 // ---------------------------------------------------------------------------
@@ -609,6 +572,158 @@ function TopPostsGrid({ posts }: { posts: TopPost[] }) {
 }
 
 // ---------------------------------------------------------------------------
+// Reel real em destaque (capa vertical do CDN + metricas)
+// ---------------------------------------------------------------------------
+
+function FeaturedReel({ posts }: { posts: TopPost[] }) {
+  // Melhor reel real (com capa) por views; fallback para o primeiro com capa.
+  const reel = useMemo(() => {
+    const withCover = posts.filter((p) => p.thumbnailUrl)
+    if (!withCover.length) return null
+    const reels = withCover.filter((p) => p.format === 'reel')
+    const pool = reels.length ? reels : withCover
+    return [...pool].sort((a, b) => b.views - a.views)[0]
+  }, [posts])
+  if (!reel) return null
+  return (
+    <Card className="card-pad">
+      <div className="flex flex-col gap-5 sm:flex-row">
+        {/* Capa vertical real do reel */}
+        <a
+          href={reel.permalink || reel.thumbnailUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="relative mx-auto w-40 shrink-0 sm:mx-0"
+        >
+          <img
+            src={reel.thumbnailUrl}
+            alt=""
+            referrerPolicy="no-referrer"
+            className="aspect-[9/16] w-40 rounded-xl object-cover ring-1 ring-line"
+          />
+          <span className="absolute bottom-2 left-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] text-cream">
+            ▶ {reel.format}
+          </span>
+        </a>
+        {/* Info + metricas */}
+        <div className="flex flex-1 flex-col">
+          <div className="mb-1 flex items-center gap-2">
+            <Pill tone="gold">★ Reel em destaque</Pill>
+            <span className="text-xs text-muted">{dateShort(reel.postedAt)}</span>
+          </div>
+          <p className="mb-4 line-clamp-3 text-sm text-cream">{reel.caption}</p>
+          <div className="mt-auto grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <Stat label="Views" value={compact(reel.views)} />
+            <Stat label="Curtidas" value={compact(reel.likes)} />
+            <Stat label="Salvos" value={compact(reel.saves)} />
+            <Stat label="Compart." value={compact(reel.shares)} />
+            <Stat label="Coment." value={compact(reel.comments)} />
+            <Stat label="Engajamento" value={ratioPct(reel.engagementRate)} />
+          </div>
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Alcance por publico: seguidores x nao-seguidores (viralidade)
+// ---------------------------------------------------------------------------
+
+function ReachByAudienceChart({ account }: { account: AccountAnalytics }) {
+  const data = account.reachByAudienceSeries ?? []
+  if (!data.length) return null
+  const viral = account.viralReachPct ?? 0
+  return (
+    <Card className="card-pad">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-serif text-lg text-cream">
+          Alcance: seguidores × não-seguidores
+        </h3>
+        <Pill tone="gold">{ratioPct(viral, 0)} do alcance vem de não-seguidores</Pill>
+      </div>
+      <div style={{ height: 300 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <defs>
+              <linearGradient id="grad-nonfollowers" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={COLORS.gold} stopOpacity={0.5} />
+                <stop offset="100%" stopColor={COLORS.gold} stopOpacity={0.03} />
+              </linearGradient>
+              <linearGradient id="grad-followers-aud" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={COLORS.rose} stopOpacity={0.5} />
+                <stop offset="100%" stopColor={COLORS.rose} stopOpacity={0.03} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" stroke="#3a2f4f" opacity={0.4} />
+            <XAxis {...dateAxisProps} />
+            <YAxis
+              tickFormatter={(v: number) => compact(v)}
+              stroke="#8a7fa0"
+              tick={{ fill: '#8a7fa0', fontSize: 11 }}
+              tickLine={false}
+              axisLine={{ stroke: '#3a2f4f' }}
+              width={44}
+            />
+            <Tooltip content={<IntTooltip />} />
+            <Legend wrapperStyle={{ fontSize: 12, color: '#8a7fa0' }} />
+            <Area
+              type="monotone"
+              dataKey="nonFollowers"
+              name="Não-seguidores"
+              stackId="1"
+              stroke={COLORS.gold}
+              strokeWidth={2}
+              fill="url(#grad-nonfollowers)"
+            />
+            <Area
+              type="monotone"
+              dataKey="followers"
+              name="Seguidores"
+              stackId="1"
+              stroke={COLORS.rose}
+              strokeWidth={2}
+              fill="url(#grad-followers-aud)"
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </Card>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Novos seguidores por dia (delta diario)
+// ---------------------------------------------------------------------------
+
+function NewFollowersChart({ account }: { account: AccountAnalytics }) {
+  const data = account.newFollowersSeries ?? []
+  if (!data.length) return null
+  return (
+    <Card className="card-pad">
+      <h3 className="mb-3 font-serif text-lg text-cream">Novos seguidores por dia</h3>
+      <div style={{ height: 280 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#3a2f4f" opacity={0.4} />
+            <XAxis {...dateAxisProps} />
+            <YAxis
+              stroke="#8a7fa0"
+              tick={{ fill: '#8a7fa0', fontSize: 11 }}
+              tickLine={false}
+              axisLine={{ stroke: '#3a2f4f' }}
+              width={36}
+            />
+            <Tooltip content={<IntTooltip />} cursor={{ fill: '#3a2f4f', opacity: 0.3 }} />
+            <RBar dataKey="value" name="Novos seguidores" fill={COLORS.sage} radius={[3, 3, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </Card>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Componente principal
 // ---------------------------------------------------------------------------
 
@@ -617,39 +732,23 @@ export default function AnalyticsSection() {
     () => api.analytics(),
     [],
   )
-  const [filter, setFilter] = useState<NetFilter>('all')
 
-  // Contas visiveis conforme o filtro de rede.
-  const visibleAccounts = useMemo<AccountAnalytics[]>(() => {
-    if (!data) return []
-    return filter === 'all'
-      ? data.accounts
-      : data.accounts.filter((a) => a.network === filter)
-  }, [data, filter])
-
-  // Conta usada em audiencia/horarios: a filtrada, ou Instagram por padrao.
-  const focusAccount = useMemo<AccountAnalytics | undefined>(() => {
-    if (visibleAccounts.length === 0) return undefined
-    if (filter === 'all') {
-      return (
-        visibleAccounts.find((a) => a.network === 'instagram') ??
-        visibleAccounts[0]
-      )
-    }
-    return visibleAccounts[0]
-  }, [visibleAccounts, filter])
-
-  // Posts filtrados pela rede.
-  const visiblePosts = useMemo<TopPost[]>(() => {
-    if (!data) return []
-    return filter === 'all'
-      ? data.topPosts
-      : data.topPosts.filter((p) => p.network === filter)
-  }, [data, filter])
+  // So Instagram por enquanto — TikTok removido ate termos dados reais dele.
+  const igAccounts = useMemo<AccountAnalytics[]>(
+    () => (data ? data.accounts.filter((a) => a.network === 'instagram') : []),
+    [data],
+  )
+  const igPosts = useMemo<TopPost[]>(
+    () => (data ? data.topPosts.filter((p) => p.network === 'instagram') : []),
+    [data],
+  )
+  const focusAccount = igAccounts[0]
 
   if (loading) return <LoadingBlock label="Carregando analytics…" />
   if (error) return <ErrorBlock error={error} onRetry={reload} />
   if (!data) return null
+
+  const isLiveInsta = focusAccount?.source === 'verbum-insta'
 
   return (
     <div className="fade-in space-y-8">
@@ -657,49 +756,64 @@ export default function AnalyticsSection() {
       <SectionHeader
         icon="📊"
         title="Analytics"
-        subtitle={`Instagram e TikTok · atualizado ${relativeTime(
+        subtitle={`Instagram ${focusAccount?.handle ?? ''} · atualizado ${relativeTime(
           data.updatedAt,
         )}`}
         right={
-          <div className="flex items-center gap-3">
-            {data.live === false && <Pill>dados-semente</Pill>}
-            {/* 2. Seletor de rede */}
-            <NetworkSelector value={filter} onChange={setFilter} />
-          </div>
+          data.live === false ? (
+            <Pill>dados-semente</Pill>
+          ) : isLiveInsta ? (
+            <Pill tone="gold">● ao vivo · Verbum-Insta</Pill>
+          ) : undefined
         }
       />
 
-      {/* 3. KPIs por conta visivel */}
+      {/* 2. KPIs */}
       <div className="space-y-6">
-        {visibleAccounts.map((acc) => (
+        {igAccounts.map((acc) => (
           <AccountKpis key={acc.network} account={acc} />
         ))}
       </div>
 
-      {/* 4. Crescimento de seguidores */}
-      <FollowersChart accounts={visibleAccounts} />
+      {/* 3. Reel real em destaque (capa vertical + metricas) */}
+      <FeaturedReel posts={igPosts} />
 
-      {/* 5. Engajamento + alcance lado a lado */}
+      {/* 4. Crescimento de seguidores */}
+      <FollowersChart accounts={igAccounts} />
+
+      {/* 5. Alcance por publico (viralidade) — dado trazido do Verbum-Insta */}
+      {focusAccount && <ReachByAudienceChart account={focusAccount} />}
+
+      {/* 6. Engajamento + novos seguidores/dia (ou alcance diario no fallback) */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <EngagementChart accounts={visibleAccounts} />
-        <ReachChart accounts={visibleAccounts} />
+        <EngagementChart accounts={igAccounts} />
+        {focusAccount?.newFollowersSeries?.length ? (
+          <NewFollowersChart account={focusAccount} />
+        ) : (
+          <ReachChart accounts={igAccounts} />
+        )}
       </div>
 
-      {/* 6. Audiencia (conta em foco) */}
+      {/* 7. Audiencia (conta em foco) */}
       {focusAccount && (
         <div className="space-y-4">
-          <h3 className="section-title text-xl">Audiencia</h3>
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h3 className="section-title text-xl">Audiencia</h3>
+            <span className="text-xs text-muted">
+              (demografia ilustrativa — ainda nao coletada pelo Verbum-Insta)
+            </span>
+          </div>
           <AudienceBlock account={focusAccount} />
         </div>
       )}
 
-      {/* 7. Melhores horarios */}
+      {/* 8. Melhores horarios */}
       {focusAccount && <BestTimesBlock account={focusAccount} />}
 
-      {/* 8. Top posts */}
+      {/* 9. Top posts */}
       <div className="space-y-4">
         <h3 className="section-title text-xl">Top posts</h3>
-        <TopPostsGrid posts={visiblePosts} />
+        <TopPostsGrid posts={igPosts} />
       </div>
     </div>
   )

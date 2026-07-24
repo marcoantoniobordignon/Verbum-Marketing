@@ -428,6 +428,21 @@ async function fetchInstagramFromInsta() {
       value: d.reach ? Number(((d.total_interactions || 0) / d.reach).toFixed(4)) : 0,
     }))
 
+    // Alcance por publico: seguidores x nao-seguidores (mede viralidade — o
+    // forte desta conta, cujos reels alcancam muito nao-seguidor).
+    out.reachByAudienceSeries = daily.map((d) => ({
+      date: d.date,
+      followers: d.reach_followers || 0,
+      nonFollowers: d.reach_non_followers || 0,
+    }))
+    out.reachFollowers30d = daily.reduce((a, d) => a + (d.reach_followers || 0), 0)
+    out.reachNonFollowers30d = daily.reduce((a, d) => a + (d.reach_non_followers || 0), 0)
+    const reachSplit = out.reachFollowers30d + out.reachNonFollowers30d
+    out.viralReachPct = reachSplit ? Number((out.reachNonFollowers30d / reachSplit).toFixed(4)) : 0
+
+    // Novos seguidores por dia (delta) — mostra quais dias impulsionaram o crescimento.
+    out.newFollowersSeries = daily.map((d) => ({ date: d.date, value: d.follower_count_delta || 0 }))
+
     // Seguidores: reconstroi serie cumulativa a partir dos deltas diarios,
     // ancorando no total atual (followers_count).
     let running = followers
@@ -575,14 +590,22 @@ export async function getAnalytics() {
   const live = Boolean(igLive || ttLive)
 
   const ig = mergeAccount(seedInstagram(), igLive)
-  const tt = mergeAccount(seedTiktok(), ttLive)
 
-  const topPosts = [...(ig.posts || []), ...(tt.posts || [])]
+  const accounts = [ig.account]
+  const topPosts = [...(ig.posts || [])]
+
+  // TikTok so entra quando houver dados REAIS (sem token -> fora do painel por
+  // enquanto, para nao misturar dado-semente com o Instagram real).
+  if (ttLive) {
+    const tt = mergeAccount(seedTiktok(), ttLive)
+    accounts.push(tt.account)
+    topPosts.push(...(tt.posts || []))
+  }
 
   return {
     updatedAt: new Date().toISOString(),
     live,
-    accounts: [ig.account, tt.account],
+    accounts,
     topPosts: topPosts.length ? topPosts.sort((a, b) => b.engagementRate - a.engagementRate) : seedTopPosts(),
   }
 }
