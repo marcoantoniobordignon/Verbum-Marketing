@@ -3,7 +3,7 @@
 // Mostra KPIs, series temporais, audiencia, melhores horarios e top posts
 // para Instagram e TikTok, com seletor de rede local.
 // ===========================================================================
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import {
   ResponsiveContainer,
   AreaChart,
@@ -549,6 +549,124 @@ function TopPostCard({ post, best }: { post: TopPost; best: boolean }) {
   )
 }
 
+// ---------------------------------------------------------------------------
+// Ranking de reels (lista/tabela ordenavel pelo que "deu mais certo")
+// ---------------------------------------------------------------------------
+
+type ReelSortKey = 'views' | 'likes' | 'saves' | 'shares' | 'comments' | 'engagementRate'
+
+const REEL_COLS: { key: ReelSortKey; label: string; kind: 'int' | 'pct' }[] = [
+  { key: 'views', label: 'Views', kind: 'int' },
+  { key: 'likes', label: 'Curtidas', kind: 'int' },
+  { key: 'saves', label: 'Salvos', kind: 'int' },
+  { key: 'shares', label: 'Compart.', kind: 'int' },
+  { key: 'comments', label: 'Coment.', kind: 'int' },
+  { key: 'engagementRate', label: 'Eng.', kind: 'pct' },
+]
+
+function rankMedal(i: number): string {
+  return i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : String(i + 1)
+}
+
+function ReelsRanking({ posts }: { posts: TopPost[] }) {
+  const [sortKey, setSortKey] = useState<ReelSortKey>('views')
+  const reels = useMemo(() => {
+    const only = posts.filter((p) => p.format === 'reel')
+    const pool = only.length ? only : posts
+    return [...pool].sort((a, b) => (b[sortKey] as number) - (a[sortKey] as number))
+  }, [posts, sortKey])
+  if (!reels.length) return null
+
+  return (
+    <Card className="card-pad">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-serif text-lg text-cream">Ranking de reels</h3>
+        <span className="text-xs text-muted">
+          {reels.length} reels · ordenar por{' '}
+          <span className="text-goldsoft">
+            {REEL_COLS.find((c) => c.key === sortKey)?.label}
+          </span>
+        </span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[640px] border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-line text-left text-[11px] uppercase tracking-wide text-muted">
+              <th className="w-10 py-2 pr-2 text-center font-medium">#</th>
+              <th className="py-2 pr-2 font-medium">Reel</th>
+              {REEL_COLS.map((c) => (
+                <th key={c.key} className="py-2 px-2 text-right font-medium">
+                  <button
+                    onClick={() => setSortKey(c.key)}
+                    className={`transition hover:text-cream ${
+                      sortKey === c.key ? 'text-goldsoft' : ''
+                    }`}
+                    title={`Ordenar por ${c.label}`}
+                  >
+                    {c.label} {sortKey === c.key ? '▾' : ''}
+                  </button>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {reels.map((p, i) => (
+              <tr
+                key={p.id}
+                className={`border-b border-line/60 align-middle transition hover:bg-panel/60 ${
+                  i < 3 ? 'bg-gold/5' : ''
+                }`}
+              >
+                <td className="py-2 pr-2 text-center text-base">{rankMedal(i)}</td>
+                <td className="py-2 pr-2">
+                  <a
+                    href={p.permalink || p.thumbnailUrl || '#'}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-3"
+                  >
+                    {p.thumbnailUrl ? (
+                      <img
+                        src={p.thumbnailUrl}
+                        alt=""
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                        className="h-12 w-12 shrink-0 rounded-md object-cover ring-1 ring-line"
+                      />
+                    ) : (
+                      <span className="grid h-12 w-12 shrink-0 place-items-center rounded-md bg-panel text-xl ring-1 ring-line">
+                        {p.thumbnailEmoji}
+                      </span>
+                    )}
+                    <span className="flex min-w-0 flex-col">
+                      <span className="line-clamp-1 text-cream">{p.caption || 'Reel'}</span>
+                      <span className="text-[11px] text-muted">{dateShort(p.postedAt)}</span>
+                    </span>
+                  </a>
+                </td>
+                {REEL_COLS.map((c) => {
+                  const raw = p[c.key] as number
+                  const val = c.kind === 'pct' ? ratioPct(raw) : compact(raw)
+                  return (
+                    <td
+                      key={c.key}
+                      className={`py-2 px-2 text-right tabular-nums ${
+                        sortKey === c.key ? 'font-semibold text-goldsoft' : 'text-cream'
+                      }`}
+                    >
+                      {val}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  )
+}
+
 function TopPostsGrid({ posts }: { posts: TopPost[] }) {
   // Ordena por engajamento desc; o primeiro recebe destaque.
   const sorted = useMemo(
@@ -810,7 +928,13 @@ export default function AnalyticsSection() {
       {/* 8. Melhores horarios */}
       {focusAccount && <BestTimesBlock account={focusAccount} />}
 
-      {/* 9. Top posts */}
+      {/* 9. Ranking de reels (lista ordenavel) */}
+      <div className="space-y-4">
+        <h3 className="section-title text-xl">Reels que mais deram certo</h3>
+        <ReelsRanking posts={igPosts} />
+      </div>
+
+      {/* 10. Top posts */}
       <div className="space-y-4">
         <h3 className="section-title text-xl">Top posts</h3>
         <TopPostsGrid posts={igPosts} />
