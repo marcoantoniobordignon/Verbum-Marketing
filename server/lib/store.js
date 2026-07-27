@@ -5,26 +5,39 @@
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
-import { Redis } from '@upstash/redis'
+import { getStore } from '@netlify/blobs'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
+// Ao empacotar como CommonJS (esbuild) import.meta.url pode ser undefined —
+// por isso o try/catch. Em Lambda o path local nem é usado (vai para /tmp).
+let __dirname = process.cwd()
+try {
+  __dirname = path.dirname(fileURLToPath(import.meta.url))
+} catch {
+  /* import.meta.url indisponivel no bundle CJS */
+}
+// Em serverless (Netlify/AWS Lambda) só /tmp é gravável; localmente usa data/.
+const IS_LAMBDA = Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME)
 // DATA_DIR pode apontar para um disco persistente no host (ex.: Render Disk).
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data')
+const DATA_DIR = process.env.DATA_DIR || (IS_LAMBDA ? '/tmp/verbum-data' : path.join(__dirname, '..', 'data'))
 const FILE = path.join(DATA_DIR, 'workspace.json')
-const REDIS_KEY = 'verbum:workspace'
+const BLOB_KEY = 'workspace'
 
-// Persistencia durável via Upstash Redis quando configurado (funciona no plano
-// free de qualquer host). Sem as variaveis, cai para arquivo no disco.
-const redis =
-  process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-    ? new Redis({
-        url: process.env.UPSTASH_REDIS_REST_URL,
-        token: process.env.UPSTASH_REDIS_REST_TOKEN,
-      })
-    : null
-
-// Copia em memoria = fonte de verdade em runtime (mantém a API síncrona).
-let current = null
+// Persistencia durável via Netlify Blobs (nativo, plano free). Só existe dentro
+// do runtime de Functions do Netlify; localmente cai para arquivo no disco.
+// getStore é chamado de forma preguiçosa: o contexto do Blobs só fica disponível
+// após connectLambda(event) no handler da function.
+let _blob = null
+function blob() {
+  if (_blob) return _blob
+  try {
+    // consistency: 'strong' garante leitura-apos-escrita (read-after-write).
+    // Sem isso, em serverless um GET logo apos um PUT pode ler valor antigo.
+    _blob = getStore({ name: 'verbum-marketing', consistency: 'strong' })
+    return _blob
+  } catch {
+    return null // sem contexto do Netlify (ex.: dev local) -> usa disco
+  }
+}
 
 function nowISO() {
   return new Date().toISOString()
@@ -374,51 +387,52 @@ function writeDisk(ws) {
   }
 }
 
-// Persiste onde estiver configurado (Redis tem prioridade; senao, disco).
-function persist(ws) {
-  if (redis) {
-    redis.set(REDIS_KEY, ws).catch((e) => console.warn('[store] falha ao salvar no Redis:', e.message))
-  } else {
-    writeDisk(ws)
-  }
-}
+// ---------------------------------------------------------------------------
+// Modelo serverless-safe: SEM cache em memoria como fonte da verdade. Cada
+// leitura/escrita vai direto ao Blobs (ou disco em dev). Isso evita divergencia
+// entre instancias (uma instancia nao "ve" o save feito por outra) e o problema
+// de leitura obsoleta apos escrita. Uso interno single-user -> custo trivial.
+// ---------------------------------------------------------------------------
 
-// Carrega os dados para a memoria no boot. Chame antes de app.listen().
-export async function initStore() {
-  if (redis) {
+// Compat: existe para o servidor local (server/index.js). No-op — a leitura
+// agora e preguiçosa (loadWorkspace faz o merge/seed sob demanda).
+export async function initStore() {}
+
+// Le o workspace (Blobs -> disco -> defaults), sempre mesclando defaults.
+export async function getWorkspace() {
+  const b = blob()
+  if (b) {
     try {
-      const raw = await redis.get(REDIS_KEY) // Upstash ja devolve objeto
-      if (raw) {
-        current = mergeDefaults(raw)
-        console.log('  Dados: Upstash Redis (persistente) ✓')
-        return
-      }
-      current = defaultWorkspace()
-      await redis.set(REDIS_KEY, current)
-      console.log('  Dados: Upstash Redis inicializado ✓')
-      return
+      const raw = await b.get(BLOB_KEY, { type: 'json' }) // null se ausente
+      if (raw) return mergeDefaults(raw)
+      const def = defaultWorkspace()
+      await b.setJSON(BLOB_KEY, def) // semeia na primeira vez
+      return def
     } catch (e) {
-      console.warn('[store] Redis indisponivel no boot — usando disco:', e.message)
+      console.warn('[store] Blobs indisponivel na leitura — usando disco:', e.message)
     }
   }
-  current = readDisk() || defaultWorkspace()
-  if (!fs.existsSync(FILE)) writeDisk(current)
-  console.log(`  Dados: ${redis ? 'disco (fallback)' : 'arquivo local'}`)
+  return readDisk() || defaultWorkspace()
 }
 
-export function getWorkspace() {
-  if (!current) current = readDisk() || defaultWorkspace()
-  return current
+// Grava o workspace inteiro (Blobs -> disco).
+export async function saveWorkspace(ws) {
+  const next = { ...ws, updatedAt: nowISO() }
+  const b = blob()
+  if (b) {
+    try {
+      await b.setJSON(BLOB_KEY, next)
+      return next
+    } catch (e) {
+      console.warn('[store] falha ao salvar no Blobs — usando disco:', e.message)
+    }
+  }
+  writeDisk(next)
+  return next
 }
 
-export function saveWorkspace(ws) {
-  current = { ...ws, updatedAt: nowISO() }
-  persist(current)
-  return current
-}
-
-// Atualiza uma secao especifica e persiste.
-export function updateSection(section, value) {
-  const ws = { ...getWorkspace(), [section]: value }
-  return saveWorkspace(ws)
+// Atualiza uma secao especifica (read-modify-write) e persiste.
+export async function updateSection(section, value) {
+  const ws = await getWorkspace()
+  return saveWorkspace({ ...ws, [section]: value })
 }

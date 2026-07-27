@@ -6,3 +6,6 @@ server/data
 scratch_*
 .DS_Store
 *.log
+
+# Local Netlify folder
+.netlify

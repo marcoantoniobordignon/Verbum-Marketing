@@ -4,8 +4,18 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const CACHE_DIR = process.env.CACHE_DIR || path.join(__dirname, '..', '.cache')
+// Em serverless (Netlify/AWS Lambda) só /tmp é gravável; localmente usa .cache.
+// Ao empacotar como CommonJS (esbuild) import.meta.url pode ser undefined —
+// por isso o try/catch. Em Lambda o path local nem é usado (vai para /tmp).
+const IS_LAMBDA = Boolean(process.env.AWS_LAMBDA_FUNCTION_NAME)
+let __dirname = process.cwd()
+try {
+  __dirname = path.dirname(fileURLToPath(import.meta.url))
+} catch {
+  /* import.meta.url indisponivel no bundle CJS */
+}
+const CACHE_DIR =
+  process.env.CACHE_DIR || (IS_LAMBDA ? '/tmp/verbum-cache' : path.join(__dirname, '..', '.cache'))
 
 function ensureDir() {
   if (!fs.existsSync(CACHE_DIR)) fs.mkdirSync(CACHE_DIR, { recursive: true })

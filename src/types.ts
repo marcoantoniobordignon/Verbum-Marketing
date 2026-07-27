@@ -34,13 +34,25 @@ export interface AccountAnalytics {
     ageBrackets: { bracket: string; pct: number }[]
     topCities: { city: string; pct: number }[]
   }
+  audienceReal?: boolean // true quando a demografia vem do IG (não é seed)
   bestTimes: { day: string; hour: number; score: number }[] // 0..100
+  // --- campos extras quando a fonte e o Verbum-Insta (dados reais do IG) ---
+  source?: string // 'verbum-insta' quando veio do sistema de metricas
+  profilePicture?: string // avatar da conta (CDN)
+  // Alcance separado por publico: seguidores x nao-seguidores (viralidade)
+  reachByAudienceSeries?: { date: string; followers: number; nonFollowers: number }[]
+  reachFollowers30d?: number
+  reachNonFollowers30d?: number
+  viralReachPct?: number // fracao 0..1 do alcance vindo de nao-seguidores
+  newFollowersSeries?: MetricPoint[] // novos seguidores por dia (delta)
 }
 
 export interface TopPost {
   id: string
   network: Network
   thumbnailEmoji: string // placeholder visual enquanto sem CDN
+  thumbnailUrl?: string // capa real (quando vem do CDN, ex.: Verbum-Insta)
+  permalink?: string // link para o post original
   caption: string
   format: 'reel' | 'carousel' | 'image' | 'video' | 'story'
   postedAt: string // ISO

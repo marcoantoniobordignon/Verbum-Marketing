@@ -1,15 +1,20 @@
-# Deploy do FRONTEND no Netlify.
-# O backend (API) roda separado (ex.: Render). Troque a URL abaixo pela do seu
-# backend para que /api seja encaminhado sem CORS.
+# Deploy do Verbum · Painel de Marketing no Netlify.
+# Frontend (Vite) -> dist/ (CDN). Backend (Express) -> Netlify Function em
+# netlify/functions/api.js. Persistencia durável -> Netlify Blobs (nativo).
 
 [build]
   command = "npm run build"
   publish = "dist"
 
-# Encaminha as chamadas /api para o backend (edite a URL!).
+[functions]
+  node_bundler = "esbuild"
+  # google-trends-api usa require dinamico; mantem fora do bundle do esbuild.
+  external_node_modules = ["google-trends-api"]
+
+# Encaminha as chamadas /api/* para a Function (backend Express serverless).
 [[redirects]]
   from = "/api/*"
-  to = "https://SEU-BACKEND.onrender.com/api/:splat"
+  to = "/.netlify/functions/api/:splat"
   status = 200
   force = true
 
